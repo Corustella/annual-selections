@@ -5,7 +5,7 @@
   // Half-scale JIS B6 dimensions also give an exact, compact sampling grid.
   const sampleWidth = 64, sampleHeight = 91;
   const coverRatio = sampleWidth / sampleHeight;
-  const paletteVersion = 3;
+  const paletteVersion = 4;
   const legacyColours = new Map();
   const storeName = "editions";
   const recordKey = "annual-selection";
@@ -248,23 +248,30 @@
     let [lightness, a, b] = color;
     const baseChroma = Math.hypot(a, b);
     const anchored = baseChroma >= 0.01;
-    let related, bestTint = 0;
-    for (const tint of tints) {
-      // Enrich the predominant colour with a nearby painted tint. A neutral base
-      // needs a substantial coloured area before it can borrow a hue at all.
-      if (tint.area < mass * (anchored ? 0.035 : 0.09)) continue;
-      const alignment = anchored ? (a * tint.a + b * tint.b) / (baseChroma * Math.hypot(tint.a, tint.b)) : 1;
+    let related, accent, bestTint = 0;
+    for (const [index, tint] of tints.entries()) {
+      if (!tint.area) continue;
+      // On a nearly neutral cover, neighbouring shades of paint count together.
+      if (baseChroma < 0.022) {
+        const previous = tints[(index + tints.length - 1) % tints.length];
+        const next = tints[(index + 1) % tints.length];
+        const painted = tint.area + 0.5 * (previous.area + next.area);
+        if (painted >= mass * 0.06 && (!accent || tint.weight > accent.weight)) accent = tint;
+      }
+      if (!anchored || tint.area < mass * 0.035) continue;
+      const alignment = (a * tint.a + b * tint.b) / (baseChroma * Math.hypot(tint.a, tint.b));
       const score = tint.weight * alignment * alignment;
       if (alignment >= 0.74 && score > bestTint) { related = tint; bestTint = score; }
     }
-    if (related) {
-      const mix = Math.max(0.18, 0.65 - 3.5 * baseChroma);
-      a += (related.a / related.weight - a) * mix;
-      b += (related.b / related.weight - b) * mix;
-      lightness += (related.light / related.weight - lightness) * 0.15;
+    const paint = related || accent;
+    if (paint) {
+      const mix = related ? Math.max(0.18, 0.65 - 3.5 * baseChroma) : 0.8;
+      a += (paint.a / paint.weight - a) * mix;
+      b += (paint.b / paint.weight - b) * mix;
+      lightness += (paint.light / paint.weight - lightness) * 0.15;
     }
     const chroma = Math.hypot(a, b);
-    const paperChroma = Math.min(0.13, related ? 0.012 + 0.96 * chroma : 0.85 * chroma);
+    const paperChroma = Math.min(0.13, paint ? 0.012 + 0.96 * chroma : 0.85 * chroma);
     const tone = chroma ? paperChroma / chroma : 0;
     // Lift the midtones more than the highlights so pale covers keep their colour.
     return paperFromLab(0.25 + 0.68 * Math.sqrt(lightness), a * tone + 0.001, b * tone + 0.002);
