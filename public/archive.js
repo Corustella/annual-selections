@@ -5,7 +5,7 @@
   // Half-scale JIS B6 dimensions also give an exact, compact sampling grid.
   const sampleWidth = 64, sampleHeight = 91;
   const coverRatio = sampleWidth / sampleHeight;
-  const paletteVersion = 2;
+  const paletteVersion = 3;
   const legacyColours = new Map();
   const storeName = "editions";
   const recordKey = "annual-selection";
@@ -165,16 +165,12 @@
     return withInk(papers[(hash >>> 0) % papers.length]);
   }
 
-  function lightPaper(lightness, a, b, hasColour) {
-    const paperLight = 0.74 + 0.18 * lightness;
-    const chroma = Math.hypot(a, b);
-    const paperChroma = hasColour ? Math.min(0.14, 0.012 + chroma) : Math.min(0.012, chroma);
-    const scale = chroma ? paperChroma / chroma : 0;
+  function paperFromLab(paperLight, a, b) {
     const inGamut = rgb => rgb.every(channel => channel >= 0 && channel <= 1);
-    let rgb = labToLinearRgb(paperLight, a * scale, b * scale);
+    let rgb = labToLinearRgb(paperLight, a, b);
     if (!inGamut(rgb)) {
       // Keep the chosen hue and lightness at the boundary of the display gamut.
-      let low = 0, high = scale;
+      let low = 0, high = 1;
       for (let i = 0; i < 9; i++) {
         const mid = (low + high) / 2;
         if (inGamut(labToLinearRgb(paperLight, a * mid, b * mid))) low = mid;
@@ -200,7 +196,8 @@
     context.drawImage(image, (width - cropWidth) / 2, (height - cropHeight) / 2,
       cropWidth, cropHeight, 0, 0, sample.width, sample.height);
     const { data } = context.getImageData(0, 0, sample.width, sample.height);
-    const families = Array.from({ length: 18 }, () => ({ area: 0, weight: 0, light: 0, a: 0, b: 0 }));
+    const histogram = new Map();
+    const tints = Array.from({ length: 12 }, () => ({ area: 0, weight: 0, light: 0, a: 0, b: 0 }));
     const mean = [0, 0, 0];
     let mass = 0;
     for (let i = 0; i < data.length; i += 4) {
@@ -212,30 +209,65 @@
       mean[1] += alpha * a;
       mean[2] += alpha * b;
       const chroma = Math.hypot(a, b);
-      if (chroma < 0.018 || lightness < 0.14 || lightness > 0.985) continue;
-      // Pool neighbouring hues across highlights and shadows, including the red wraparound.
-      const hue = Math.atan2(b, a) * families.length / (2 * Math.PI);
-      const nearest = Math.round(hue);
-      const salience = Math.min(chroma, 0.14) * (0.48 + 0.52 * lightness);
-      for (let slot = nearest - 1; slot <= nearest + 1; slot++) {
-        const area = alpha * (1 - Math.abs(hue - slot) / 1.5);
-        const family = families[(slot + families.length) % families.length];
-        const weight = area * salience;
-        family.area += area;
-        family.weight += weight;
-        family.light += weight * lightness;
-        family.a += weight * a;
-        family.b += weight * b;
+      if ((lightness < 0.12 || lightness > 0.96) && chroma < 0.035) continue;
+      if (chroma >= 0.022 && lightness > 0.15 && lightness < 0.97) {
+        const angle = Math.atan2(b, a) * tints.length / (2 * Math.PI);
+        const tint = tints[(Math.round(angle) + tints.length) % tints.length];
+        const weight = alpha * Math.min(chroma, 0.12) * (0.6 + 0.4 * lightness);
+        tint.area += alpha;
+        tint.weight += weight;
+        tint.light += weight * lightness;
+        tint.a += weight * a;
+        tint.b += weight * b;
       }
+      const key = (Math.floor(lightness / 0.125) * 32 + Math.floor((a + 0.48) / 0.06)) * 32
+        + Math.floor((b + 0.48) / 0.06);
+      let bin = histogram.get(key);
+      if (!bin) {
+        bin = { mass: 0, lightness: 0, a: 0, b: 0 };
+        histogram.set(key, bin);
+      }
+      bin.mass += alpha;
+      bin.lightness += alpha * lightness;
+      bin.a += alpha * a;
+      bin.b += alpha * b;
     }
     if (!mass) return withInk("#e5e2da");
-    let best;
-    for (const family of families) {
-      // A small logo on a monochrome cover cannot supply a whole page of colour.
-      if (family.area >= mass * 0.04 && (!best || family.weight > best.weight)) best = family;
+    let color = mean.map(sum => sum / mass);
+    let best = 0;
+    for (const bin of histogram.values()) {
+      // Tiny logos and isolated bright letters should not set the entire facing page.
+      if (bin.mass < mass * 0.016) continue;
+      const chroma = Math.hypot(bin.a, bin.b) / bin.mass;
+      const score = bin.mass * (0.78 + 1.45 * Math.min(chroma / 0.16, 1));
+      if (score > best) {
+        best = score;
+        color = [bin.lightness, bin.a, bin.b].map(sum => sum / bin.mass);
+      }
     }
-    if (best) return lightPaper(best.light / best.weight, best.a / best.weight, best.b / best.weight, true);
-    return lightPaper(mean[0] / mass, mean[1] / mass, mean[2] / mass, false);
+    let [lightness, a, b] = color;
+    const baseChroma = Math.hypot(a, b);
+    const anchored = baseChroma >= 0.01;
+    let related, bestTint = 0;
+    for (const tint of tints) {
+      // Enrich the predominant colour with a nearby painted tint. A neutral base
+      // needs a substantial coloured area before it can borrow a hue at all.
+      if (tint.area < mass * (anchored ? 0.035 : 0.09)) continue;
+      const alignment = anchored ? (a * tint.a + b * tint.b) / (baseChroma * Math.hypot(tint.a, tint.b)) : 1;
+      const score = tint.weight * alignment * alignment;
+      if (alignment >= 0.74 && score > bestTint) { related = tint; bestTint = score; }
+    }
+    if (related) {
+      const mix = Math.max(0.18, 0.65 - 3.5 * baseChroma);
+      a += (related.a / related.weight - a) * mix;
+      b += (related.b / related.weight - b) * mix;
+      lightness += (related.light / related.weight - lightness) * 0.15;
+    }
+    const chroma = Math.hypot(a, b);
+    const paperChroma = Math.min(0.13, related ? 0.012 + 0.96 * chroma : 0.85 * chroma);
+    const tone = chroma ? paperChroma / chroma : 0;
+    // Lift the midtones more than the highlights so pale covers keep their colour.
+    return paperFromLab(0.25 + 0.68 * Math.sqrt(lightness), a * tone + 0.001, b * tone + 0.002);
   }
 
   function sameOrigin(ref, base) {

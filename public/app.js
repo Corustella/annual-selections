@@ -260,10 +260,17 @@
   }
 
   async function closeDetail() {
-    if (sheet.dataset.spread === "closing") return;
+    if (sheet.dataset.spread === "joining" || sheet.dataset.spread === "closing") return;
     if (reducedMotion.matches) { sheet.close(); return; }
-    sheet.dataset.spread = "closing";
     $("detail").inert = true;
+    const poster = $("detail-poster");
+    const binding = $("detail-copy").parentElement.getBoundingClientRect().left;
+    if (binding - poster.getBoundingClientRect().right > 0.25) {
+      sheet.dataset.spread = "joining";
+      await Promise.allSettled(poster.getAnimations().map(animation => animation.finished));
+      if (!sheet.open || sheet.dataset.spread !== "joining") return;
+    }
+    sheet.dataset.spread = "closing";
     // Waiting on live transitions also handles reversing an unfinished entrance.
     const transitions = sheet.getAnimations({ subtree: true }).filter(animation => "transitionProperty" in animation);
     await Promise.allSettled(transitions.map(animation => animation.finished));

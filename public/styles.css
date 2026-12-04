@@ -206,11 +206,16 @@ dialog[data-page="detail"] { width: min(920px, calc(100% - 64px), 114dvh); max-h
 dialog[data-page="detail"]::backdrop { background: #25332e36; -webkit-backdrop-filter: blur(15px); backdrop-filter: blur(15px); opacity: 1; transition: opacity 460ms cubic-bezier(.22,.58,.3,1); }
 .detail-page {
   --draw-time: 650ms; --draw-delay: 170ms; --travel: var(--draw-time) cubic-bezier(.36,0,.19,1) var(--draw-delay);
-  display: grid; grid-template-columns: minmax(0, .86fr) minmax(0, 1.14fr);
+  --rest-gap: clamp(10px, 1.15vw, 18px); --contact-shift: calc(var(--rest-gap) + 1px);
+  display: grid; grid-template-columns: minmax(0, .86fr) var(--contact-shift) minmax(0, 1.14fr);
   isolation: isolate; overflow: clip; opacity: 1;
   transition: opacity 410ms cubic-bezier(.24,.55,.32,1), transform 520ms cubic-bezier(.2,.65,.28,1);
 }
-.detail-poster { position: relative; z-index: 1; align-self: start; min-width: 0; }
+.detail-poster { position: relative; z-index: 1; grid-area: 1 / 1; align-self: start; min-width: 0; }
+/* The cover masks the gutter throughout the draw. Only the cover moves once the text comes to rest. */
+dialog[data-spread="open"] .detail-poster { transform: translateX(0); transition: transform 210ms cubic-bezier(.29,0,.26,1) calc(var(--draw-delay) + var(--draw-time)); }
+dialog:is([data-spread="folded"], [data-spread="joining"], [data-spread="closing"]) .detail-poster { transform: translateX(var(--contact-shift)); }
+dialog[data-spread="joining"] .detail-poster { transition: transform 150ms cubic-bezier(.34,0,.55,1); }
 .detail-poster::before { content: ""; position: absolute; z-index: -1; inset: 0 0 0 auto; width: var(--art-width, 0px); background: var(--leaf); }
 .detail-poster img { display: block; width: 100%; height: auto; max-height: 80dvh; object-fit: contain; object-position: right top; }
 .detail-poster .type-cover { aspect-ratio: var(--cover-ratio); height: auto; }
@@ -218,7 +223,7 @@ dialog[data-page="detail"]::backdrop { background: #25332e36; -webkit-backdrop-f
 /* Permit the moving sheet underneath the painted cover, including narrow and landscape originals. */
 .detail-reveal {
   --tuck: calc(1px - var(--art-width, 0px)); --foot: var(--art-height, 0px);
-  display: grid; min-width: 0; margin-inline-start: -1px;
+  display: grid; grid-area: 1 / 3; min-width: 0; margin-inline-start: -1px;
   clip-path: polygon(var(--tuck) 0, 100% 0, 100% 100%, 1px 100%, 1px var(--foot), var(--tuck) var(--foot));
 }
 .detail-copy { position: relative; overflow: clip; min-width: 0; min-height: min(370px, 58dvh); padding: clamp(16px, 1.8vw, 28px) clamp(22px, 3vw, 43px) clamp(10px, 1.2vw, 17px); display: flex; flex-direction: column; background: var(--sheet-bg); transform: translateX(0); transition: transform var(--travel); }
@@ -270,6 +275,7 @@ dialog[data-page="detail"][data-spread="closing"]::backdrop { transition: opacit
   .title-band { flex-wrap: wrap; row-gap: 9px; padding: 34px 0 21px; }
   .capacity { font-size: 16px; gap: 9px; }
   .forest-image { background-position: 53% center; }
+  .detail-page { --rest-gap: 10px; }
 }
 @media (max-width: 599px) {
   .works { grid-template-columns: minmax(0, 1fr); gap: 30px; }
@@ -300,7 +306,7 @@ dialog[data-page="detail"][data-spread="closing"]::backdrop { transition: opacit
   .form-spread { grid-template-columns: 80px minmax(0, 1fr); gap: 15px; }
   .fields { gap: 10px; }
   .field-pair { gap: 10px; }
-  .detail-page { grid-template-columns: minmax(0, .82fr) minmax(0, 1.18fr); }
+  .detail-page { --rest-gap: 7px; grid-template-columns: minmax(0, .82fr) var(--contact-shift) minmax(0, 1.18fr); }
   .detail-copy { min-height: 0; padding: 12px 13px 5px; }
   .detail-tools { margin: 5px -5px 0 auto; gap: 0; }
   .detail-tools .glyph { width: 38px; height: 40px; }
