@@ -52,11 +52,13 @@
     return svg;
   }
 
-  function announce(message) {
+  function announce(message, className = "toast") {
+    const notice = $("notice");
     clearTimeout(noticeTimer);
-    $("notice").textContent = message;
-    $("notice").hidden = false;
-    noticeTimer = setTimeout(() => { $("notice").hidden = true; }, 4400);
+    notice.className = className;
+    notice.textContent = message;
+    notice.hidden = false;
+    noticeTimer = setTimeout(() => { notice.hidden = true; }, 4400);
   }
 
   function webLink(raw) {
@@ -166,7 +168,6 @@
     collection.replaceChildren(...list.items.map(workButton));
     $("count").textContent = String(count).padStart(2, "0");
     $("count-limit").textContent = String(list.limit);
-    $("save-status").textContent = !reading && durable && collected ? "已自动保存到本机" : "";
     $("list-hint").hidden = reading || durable;
     $("list-hint").textContent = "浏览器存储不可用。本次修改仅在当前标签页保留，可导出 HTML 留存。";
   }
@@ -220,6 +221,15 @@
     finderRequest = undefined;
   }
 
+  function measureDetailPoster() {
+    const poster = $("detail-poster");
+    const { width, height } = poster.getBoundingClientRect();
+    const image = poster.querySelector("img");
+    const paintedWidth = image ? Math.min(width, height * (image.naturalWidth / image.naturalHeight || 0)) : width;
+    $("detail").style.setProperty("--art-width", paintedWidth + "px");
+    $("detail").style.setProperty("--art-height", height + "px");
+  }
+
   function showPage(name) {
     if (name !== "finder") cancelLookup();
     const opening = !sheet.open;
@@ -241,6 +251,7 @@
     }
     if (opening) sheet.showModal();
     sheet.scrollTop = 0;
+    if (name === "detail") measureDetailPoster();
     if (unfold) {
       // Commit the clipped first frame before starting the two independent transitions.
       $("detail-copy").getBoundingClientRect();
@@ -486,7 +497,7 @@
           const target = Array.from($("works").querySelectorAll(".work")).find(button => button.dataset.id === item.id);
           target?.scrollIntoView({ block: "nearest", inline: "nearest", behavior: reducedMotion.matches ? "instant" : "smooth" });
         });
-        announce("已收录《" + item.title + "》");
+        announce("已收录《" + item.title + "》", "sr");
       }
     } catch (error) { formError(error.message || "浏览器未能保存这部作品。"); }
     finally { busy = false; $("save-work").disabled = false; }
@@ -505,7 +516,7 @@
         list.items.splice(index, 1);
       });
       sheet.close();
-      announce("已从选集中移出《" + original.title + "》");
+      announce("已从选集中移出《" + original.title + "》", "sr");
     } catch (error) { formError(error.message || "移出失败，请重试。"); }
     finally { busy = false; $("confirm-remove").disabled = false; }
   }
@@ -533,7 +544,7 @@
       const span = element("span", "ink-letter", char);
       span.style.setProperty("--delay", delay + "ms");
       fragment.append(span);
-      delay += 500;
+      delay += 250;
     }
     animated.append(fragment);
     target.append(text, animated);
@@ -590,7 +601,7 @@
       document.body.append(a);
       a.click();
       a.remove();
-      announce("已生成离线 HTML，四类作品均收在其中。");
+      announce("已生成离线 HTML，四类作品均收在其中。", "sr");
     } catch (error) { announce(error.message || "导出失败，可重试。"); }
     finally {
       if (url) setTimeout(() => URL.revokeObjectURL(url), 30000);
@@ -601,6 +612,8 @@
   }
 
   function bind() {
+    new ResizeObserver(measureDetailPoster).observe($("detail-poster"));
+    $("detail-poster").addEventListener("load", measureDetailPoster, true);
     document.querySelector(".categories").addEventListener("click", event => {
       const type = event.target.closest("[data-type]")?.dataset.type;
       if (type) selectType(type);

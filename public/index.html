@@ -14,6 +14,12 @@
 <body>
   <a class="skip" href="#selection">跳到作品</a>
   <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <filter id="glass-rim" x="0" y="0" width="1" height="1" filterUnits="objectBoundingBox" primitiveUnits="objectBoundingBox" color-interpolation-filters="sRGB">
+        <feImage href="./assets/glass-profile.svg" x="0" y="0" width="1" height="1" preserveAspectRatio="none" result="profile"/>
+        <feDisplacementMap in="SourceGraphic" in2="profile" scale=".105" xChannelSelector="R" yChannelSelector="G"/>
+      </filter>
+    </defs>
     <symbol id="plus" viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></symbol>
     <symbol id="down" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></symbol>
     <symbol id="cross" viewBox="0 0 24 24"><path d="m5 5 14 14M19 5 5 19"/></symbol>
@@ -58,7 +64,6 @@
         <p class="empty-reader" id="empty-reader" hidden>本类尚未收录作品</p>
       </div>
       <figcaption class="gallery-foot">
-        <span class="save-status" id="save-status"></span>
         <span class="tally"><span>已收录</span><b id="count">00</b><span class="count-slash">/</span><span id="count-limit">10</span></span>
       </figcaption>
     </figure>

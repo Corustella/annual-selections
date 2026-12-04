@@ -5,6 +5,7 @@
   // Half-scale JIS B6 dimensions also give an exact, compact sampling grid.
   const sampleWidth = 64, sampleHeight = 91;
   const coverRatio = sampleWidth / sampleHeight;
+  const paletteVersion = 2;
   const legacyColours = new Map();
   const storeName = "editions";
   const recordKey = "annual-selection";
@@ -124,7 +125,7 @@
     ];
   }
 
-  function labToRgb(lightness, a, b) {
+  function labToLinearRgb(lightness, a, b) {
     const l = (lightness + 0.3963377774 * a + 0.2158037573 * b) ** 3;
     const m = (lightness - 0.1055613458 * a - 0.0638541728 * b) ** 3;
     const s = (lightness - 0.0894841775 * a - 1.2914855480 * b) ** 3;
@@ -132,10 +133,7 @@
       4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
       -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
       -0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s,
-    ].map(value => {
-      const clipped = Math.min(1, Math.max(0, value));
-      return Math.round(255 * (clipped <= 0.0031308 ? 12.92 * clipped : 1.055 * clipped ** (1 / 2.4) - 0.055));
-    });
+    ];
   }
 
   function luminance(hex) {
@@ -155,16 +153,40 @@
     const pale = "#fffcf4";
     let ink = contrast(dark) >= contrast(pale) ? dark : pale;
     if (contrast(ink) < 4.5) ink = contrast("#000000") >= contrast("#ffffff") ? "#000000" : "#ffffff";
-    return { bg, ink, crop: coverRatio };
+    return { bg, ink, crop: coverRatio, version: paletteVersion };
   }
 
-  const papers = ["#d0c5af", "#54685d", "#475f6c", "#b28778", "#777060", "#b5bdac", "#72616b", "#c6ad88"];
+  const papers = ["#e4d5bb", "#bfd0c0", "#bfd2de", "#e5c4b8", "#d7cfb8", "#d5dfca", "#d9c7d2", "#e5cba6"];
   function paperFor(title) {
     let hash = 2166136261;
     for (const character of String(title || "").normalize("NFKC")) {
       hash = Math.imul(hash ^ character.codePointAt(0), 16777619);
     }
     return withInk(papers[(hash >>> 0) % papers.length]);
+  }
+
+  function lightPaper(lightness, a, b, hasColour) {
+    const paperLight = 0.74 + 0.18 * lightness;
+    const chroma = Math.hypot(a, b);
+    const paperChroma = hasColour ? Math.min(0.14, 0.012 + chroma) : Math.min(0.012, chroma);
+    const scale = chroma ? paperChroma / chroma : 0;
+    const inGamut = rgb => rgb.every(channel => channel >= 0 && channel <= 1);
+    let rgb = labToLinearRgb(paperLight, a * scale, b * scale);
+    if (!inGamut(rgb)) {
+      // Keep the chosen hue and lightness at the boundary of the display gamut.
+      let low = 0, high = scale;
+      for (let i = 0; i < 9; i++) {
+        const mid = (low + high) / 2;
+        if (inGamut(labToLinearRgb(paperLight, a * mid, b * mid))) low = mid;
+        else high = mid;
+      }
+      rgb = labToLinearRgb(paperLight, a * low, b * low);
+    }
+    const hex = rgb.map(channel => {
+      const value = channel <= 0.0031308 ? 12.92 * channel : 1.055 * channel ** (1 / 2.4) - 0.055;
+      return Math.round(255 * value).toString(16).padStart(2, "0");
+    }).join("");
+    return withInk("#" + hex);
   }
 
   function samplePalette(image, width, height) {
@@ -178,7 +200,7 @@
     context.drawImage(image, (width - cropWidth) / 2, (height - cropHeight) / 2,
       cropWidth, cropHeight, 0, 0, sample.width, sample.height);
     const { data } = context.getImageData(0, 0, sample.width, sample.height);
-    const histogram = new Map();
+    const families = Array.from({ length: 18 }, () => ({ area: 0, weight: 0, light: 0, a: 0, b: 0 }));
     const mean = [0, 0, 0];
     let mass = 0;
     for (let i = 0; i < data.length; i += 4) {
@@ -189,37 +211,31 @@
       mean[0] += alpha * lightness;
       mean[1] += alpha * a;
       mean[2] += alpha * b;
-      if ((lightness < 0.12 || lightness > 0.96) && Math.hypot(a, b) < 0.035) continue;
-      const key = (Math.floor(lightness / 0.125) * 32 + Math.floor((a + 0.48) / 0.06)) * 32
-        + Math.floor((b + 0.48) / 0.06);
-      let bin = histogram.get(key);
-      if (!bin) {
-        bin = { mass: 0, lightness: 0, a: 0, b: 0 };
-        histogram.set(key, bin);
-      }
-      bin.mass += alpha;
-      bin.lightness += alpha * lightness;
-      bin.a += alpha * a;
-      bin.b += alpha * b;
-    }
-    if (!mass) return withInk("#d9d2c2");
-    let color = mean.map(sum => sum / mass);
-    let best = 0;
-    for (const bin of histogram.values()) {
-      // Tiny logos and isolated bright letters should not set the entire facing page.
-      if (bin.mass < mass * 0.016) continue;
-      const chroma = Math.hypot(bin.a, bin.b) / bin.mass;
-      const score = bin.mass * (0.78 + 1.45 * Math.min(chroma / 0.16, 1));
-      if (score > best) {
-        best = score;
-        color = [bin.lightness, bin.a, bin.b].map(sum => sum / bin.mass);
+      const chroma = Math.hypot(a, b);
+      if (chroma < 0.018 || lightness < 0.14 || lightness > 0.985) continue;
+      // Pool neighbouring hues across highlights and shadows, including the red wraparound.
+      const hue = Math.atan2(b, a) * families.length / (2 * Math.PI);
+      const nearest = Math.round(hue);
+      const salience = Math.min(chroma, 0.14) * (0.48 + 0.52 * lightness);
+      for (let slot = nearest - 1; slot <= nearest + 1; slot++) {
+        const area = alpha * (1 - Math.abs(hue - slot) / 1.5);
+        const family = families[(slot + families.length) % families.length];
+        const weight = area * salience;
+        family.area += area;
+        family.weight += weight;
+        family.light += weight * lightness;
+        family.a += weight * a;
+        family.b += weight * b;
       }
     }
-    const [lightness, a, b] = color;
-    const chroma = Math.hypot(a, b);
-    const tone = chroma ? Math.min(0.78, 0.15 / chroma) : 0;
-    const rgb = labToRgb(0.16 + 0.76 * lightness, a * tone + 0.001, b * tone + 0.004);
-    return withInk("#" + rgb.map(channel => channel.toString(16).padStart(2, "0")).join(""));
+    if (!mass) return withInk("#e5e2da");
+    let best;
+    for (const family of families) {
+      // A small logo on a monochrome cover cannot supply a whole page of colour.
+      if (family.area >= mass * 0.04 && (!best || family.weight > best.weight)) best = family;
+    }
+    if (best) return lightPaper(best.light / best.weight, best.a / best.weight, best.b / best.weight, true);
+    return lightPaper(mean[0] / mass, mean[1] / mass, mean[2] / mass, false);
   }
 
   function sameOrigin(ref, base) {
@@ -235,7 +251,9 @@
   async function refreshCoverColours(state) {
     for (const type of categories) {
       for (const work of state.lists[type].items) {
-        if (work.palette?.crop === coverRatio || !/^data:image\/(?:webp|jpe?g|png|avif|gif);base64,/i.test(work.cover)) continue;
+        if (work.palette?.version === paletteVersion && work.palette.crop === coverRatio) continue;
+        if (!work.cover) { work.palette = paperFor(work.title); continue; }
+        if (!/^data:image\/(?:webp|jpe?g|png|avif|gif);base64,/i.test(work.cover)) continue;
         if (!legacyColours.has(work.cover)) {
           if (legacyColours.size >= categories.length * 30) legacyColours.delete(legacyColours.keys().next().value);
           const image = new Image();
@@ -391,7 +409,7 @@
       ...Array.from(doc.querySelectorAll("style"), async style => {
         style.textContent = await packCSS(style.textContent, templateURL);
       }),
-      ...Array.from(doc.querySelectorAll('img[src], link[rel~="icon"][href], link[rel~="license"][href]'), async element => {
+      ...Array.from(doc.querySelectorAll('img[src], feImage[href], link[rel~="icon"][href], link[rel~="license"][href]'), async element => {
         const attribute = element.localName === "img" ? "src" : "href";
         element.setAttribute(attribute, await embed(element.getAttribute(attribute), templateURL));
       }),

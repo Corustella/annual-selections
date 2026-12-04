@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="168" height="54" viewBox="0 0 168 54" preserveAspectRatio="none">
+  <!-- Red and green describe the inward bend along each edge. The centre is optically flat. -->
+  <defs>
+    <linearGradient id="horizontal">
+      <stop stop-color="#f40000"/>
+      <stop offset=".025" stop-color="#bd0000"/>
+      <stop offset=".07" stop-color="#800000"/>
+      <stop offset=".93" stop-color="#800000"/>
+      <stop offset=".975" stop-color="#430000"/>
+      <stop offset="1" stop-color="#0c0000"/>
+    </linearGradient>
+    <linearGradient id="vertical" x2="0" y2="1">
+      <stop stop-color="#00f400"/>
+      <stop offset=".08" stop-color="#00bd00"/>
+      <stop offset=".21" stop-color="#008000"/>
+      <stop offset=".79" stop-color="#008000"/>
+      <stop offset=".92" stop-color="#004300"/>
+      <stop offset="1" stop-color="#000c00"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#horizontal)" d="M0 0h168v54H0z"/>
+  <path fill="url(#vertical)" style="mix-blend-mode:screen" d="M0 0h168v54H0z"/>
+</svg>
