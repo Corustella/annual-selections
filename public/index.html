@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="zh-CN" data-catalogue="local">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f8f8f4">
+  <meta name="description" content="编选你喜爱的动画、漫画、小说与影视，保存成一本可以离线翻阅的年度私选集。">
+  <title>年度私选集</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./styles.css">
+  <link rel="license" href="./assets/fonts-OFL.txt">
+  <link rel="license" href="./assets/japanese-OFL.txt">
+</head>
+<body>
+  <a class="skip" href="#selection">跳到作品</a>
+  <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="plus" viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></symbol>
+    <symbol id="down" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></symbol>
+    <symbol id="cross" viewBox="0 0 24 24"><path d="m5 5 14 14M19 5 5 19"/></symbol>
+    <symbol id="right" viewBox="0 0 24 24"><path d="M3 12h18m-7-7 7 7-7 7"/></symbol>
+    <symbol id="external" viewBox="0 0 24 24"><path d="M5 19 19 5M7 5h12v12"/></symbol>
+    <symbol id="search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.6"/><path d="m15.3 15.3 5 5"/></symbol>
+    <symbol id="pen" viewBox="0 0 24 24"><path d="m4.2 15.6-.7 4.9 4.8-1L20.1 7.7a1.5 1.5 0 0 0 0-2.2l-1.6-1.6a1.5 1.5 0 0 0-2.2 0zM14 6.2l3.8 3.8"/></symbol>
+  </svg>
+  <header class="mast">
+    <div class="mast-inner measure">
+      <nav class="categories" aria-label="作品类别">
+        <button type="button" data-type="anime" aria-pressed="true">动画</button>
+        <button type="button" data-type="manga" aria-pressed="false">漫画</button>
+        <button type="button" data-type="novel" aria-pressed="false">小说</button>
+        <button type="button" data-type="film" aria-pressed="false">影视</button>
+      </nav>
+      <div class="capacity" id="capacity" role="group" aria-label="选择每类收录的部数">
+        <button type="button" data-limit="10" aria-label="10 部" aria-pressed="true">10<small>部</small></button>
+        <button type="button" data-limit="15" aria-label="15 部" aria-pressed="false">15<small>部</small></button>
+        <button type="button" data-limit="20" aria-label="20 部" aria-pressed="false">20<small>部</small></button>
+        <button type="button" data-limit="30" aria-label="30 部" aria-pressed="false">30<small>部</small></button>
+      </div>
+      <span id="read-label" class="reader-label" hidden>离线阅读</span>
+    </div>
+  </header>
+  <main id="selection" class="measure" tabindex="-1">
+    <div class="title-band">
+      <div class="title-group">
+        <p class="running-title"><span class="hair"></span><span>年度私选集</span><i lang="en">Annual Selections</i></p>
+        <h1 lang="en" id="heading-english">Animation</h1>
+      </div>
+      <div class="edition-actions">
+        <button type="button" class="export ink-link" id="export" title="将四类作品保存为离线 HTML" hidden disabled><svg class="icon" aria-hidden="true"><use href="#down"/></svg><span>导出 HTML</span></button>
+        <button type="button" class="ink-link add-another" id="more-add" hidden><svg class="icon" aria-hidden="true"><use href="#plus"/></svg>添加作品</button>
+      </div>
+    </div>
+    <figure class="gallery">
+      <div class="stage" id="stage">
+        <div class="forest-ground" aria-hidden="true"><div class="forest-image"></div></div>
+        <ul class="works" id="works" aria-label="入选作品" hidden></ul>
+        <button type="button" class="invitation" id="empty-add"><svg class="icon" aria-hidden="true"><use href="#plus"/></svg>添加作品</button>
+        <p class="empty-reader" id="empty-reader" hidden>本类尚未收录作品</p>
+      </div>
+      <figcaption class="gallery-foot">
+        <span class="save-status" id="save-status"></span>
+        <span class="tally"><span>已收录</span><b id="count">00</b><span class="count-slash">/</span><span id="count-limit">10</span></span>
+      </figcaption>
+    </figure>
+    <p class="storage-hint" id="list-hint" hidden></p>
+  </main>
+  <dialog id="sheet" aria-labelledby="find-heading">
+    <div class="sheet-bar" id="sheet-bar">
+      <span id="sheet-context" lang="en"></span>
+      <button type="button" class="glyph close" id="close-sheet" aria-label="关闭"><svg class="icon" aria-hidden="true"><use href="#cross"/></svg></button>
+    </div>
+    <section id="finder" class="sheet-page" hidden>
+      <h2 class="page-title" id="find-heading">添加作品</h2>
+      <form id="search-form" role="search">
+        <label class="sr" for="query">输入作品原名或译名</label>
+        <div class="search-line"><svg class="icon" aria-hidden="true"><use href="#search"/></svg><input type="search" id="query" maxlength="160" autocomplete="off" placeholder="输入作品原名或译名"><button type="submit" class="plain-link">搜索</button></div>
+      </form>
+      <p id="search-status" class="field-hint" role="status"></p>
+      <ul class="results" id="results"></ul>
+      <button type="button" id="manual" class="ink-link manual">手动录入<svg class="icon" aria-hidden="true"><use href="#right"/></svg></button>
+    </section>
+    <section id="editor" class="sheet-page" hidden>
+      <h2 class="page-title" id="form-heading">收录作品</h2>
+      <form id="entry-form">
+        <div class="form-spread">
+          <div class="cover-field">
+            <div id="form-poster" class="form-poster"></div>
+            <label class="file-link" for="cover-input"><span id="cover-label">上传海报</span><input type="file" id="cover-input" accept="image/jpeg,image/png,image/webp,image/gif,image/avif,image/bmp"></label>
+            <button type="button" class="sub-link" id="clear-cover" hidden>移除图片</button>
+            <p class="cover-status" id="cover-status" role="status"></p>
+          </div>
+          <div class="fields">
+            <label class="field">作品原名<input id="entry-title" name="title" type="text" maxlength="240" required></label>
+            <label class="field">译名 <small>选填</small><input id="entry-local" name="localTitle" type="text" maxlength="240"></label>
+            <div class="field-pair">
+              <label class="field"><span id="creator-label">监督</span><input id="entry-creator" name="creator" type="text" maxlength="240"></label>
+              <label class="field"><span id="year-label">发行年份</span><input id="entry-year" name="year" type="text" maxlength="4" pattern="[0-9]{4}" inputmode="numeric" title="四位数年份" placeholder="YYYY"></label>
+            </div>
+          </div>
+        </div>
+        <label class="field note-field">推荐语<textarea id="entry-note" name="note" rows="3" maxlength="2400" placeholder="写下你想留下的那句话"></textarea></label>
+        <p class="form-error" id="form-error" role="alert" hidden></p>
+        <div class="form-actions">
+          <button type="button" class="plain-link" id="form-back">返回</button>
+          <button type="button" class="sub-link remove-link" id="remove-work" hidden>移出选集</button>
+          <button type="submit" class="print-button" id="save-work">收录作品</button>
+        </div>
+        <div class="remove-check" id="remove-check" hidden><span>从选集中移出这部作品？</span><button type="button" id="keep-work" class="plain-link">保留</button><button type="button" id="confirm-remove" class="plain-link">确认移出</button></div>
+      </form>
+    </section>
+    <section id="detail" class="detail-page" hidden>
+      <div class="detail-poster" id="detail-poster"></div>
+      <div class="detail-reveal">
+        <div class="detail-copy" id="detail-copy">
+          <div class="detail-heading">
+            <h2 class="detail-title" id="detail-title" tabindex="-1"></h2>
+            <p class="translation" id="detail-local" hidden></p>
+          </div>
+          <dl class="credits" id="credits"></dl>
+          <div class="recommendation" id="recommendation">
+            <div class="note-label">推荐语</div>
+            <blockquote id="detail-note"></blockquote>
+            <button type="button" class="plain-link" id="write-note" hidden>写下推荐语</button>
+          </div>
+          <div class="detail-tools" id="detail-tools">
+            <a class="glyph" id="source-link" aria-label="在新标签页打开作品来源" title="打开作品来源" target="_blank" rel="noopener noreferrer" hidden><svg class="icon" aria-hidden="true"><use href="#external"/></svg></a>
+            <button type="button" class="glyph" id="edit-work" aria-label="编辑作品" title="编辑作品" hidden><svg class="icon" aria-hidden="true"><use href="#pen"/></svg></button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </dialog>
+  <p class="toast" role="status" id="notice" hidden></p>
+  <script src="./archive.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
